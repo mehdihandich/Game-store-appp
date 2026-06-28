@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GameStore App 🎮</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body style="margin:0;padding:0;background:#0e1621">
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const STEAM_STORE_BASE = "https://store.steampowered.com/app/";
+
+    const GAME_DATABASE = [
+      { id:1, name:"Cyberpunk 2077", steamAppId:"1091500", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/1091500/header.jpg", rating:8.5, genre:"RPG", developer:"CD Projekt Red" },
+      { id:2, name:"Elden Ring", steamAppId:"1245620", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/1245620/header.jpg", rating:9.5, genre:"Action RPG", developer:"FromSoftware" },
+      { id:3, name:"Fortnite", steamAppId:null, platform:"epic", image:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Fortnite_battle_royale_cover.jpg/460px-Fortnite_battle_royale_cover.jpg", rating:7.8, genre:"Battle Royale", developer:"Epic Games", officialSite:"https://www.fortnite.com" },
+      { id:4, name:"The Witcher 3", steamAppId:"292030", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/292030/header.jpg", rating:9.3, genre:"RPG", developer:"CD Projekt Red" },
+      { id:5, name:"FIFA 24", steamAppId:null, platform:"ea", image:"https://upload.wikimedia.org/wikipedia/en/thumb/3/38/EA_Sports_FC_24_cover.jpg/220px-EA_Sports_FC_24_cover.jpg", rating:7.2, genre:"Sports", developer:"EA Sports", officialSite:"https://www.ea.com/games/ea-sports-fc" },
+      { id:6, name:"Red Dead Redemption 2", steamAppId:"1174180", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/1174180/header.jpg", rating:9.7, genre:"Action", developer:"Rockstar Games" },
+      { id:7, name:"Minecraft", steamAppId:null, platform:"microsoft", image:"https://upload.wikimedia.org/wikipedia/en/5/51/Minecraft_cover.png", rating:9.0, genre:"Sandbox", developer:"Mojang", officialSite:"https://www.minecraft.net" },
+      { id:8, name:"Counter-Strike 2", steamAppId:"730", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/730/header.jpg", rating:8.1, genre:"FPS", developer:"Valve", isFree:true },
+      { id:9, name:"GTA V", steamAppId:"271590", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/271590/header.jpg", rating:9.0, genre:"Action", developer:"Rockstar Games" },
+      { id:10, name:"Apex Legends", steamAppId:"1172470", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/1172470/header.jpg", rating:8.3, genre:"Battle Royale", developer:"Respawn", isFree:true },
+      { id:11, name:"Baldur's Gate 3", steamAppId:"1086940", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/1086940/header.jpg", rating:9.8, genre:"RPG", developer:"Larian Studios" },
+      { id:12, name:"League of Legends", steamAppId:null, platform:"riot", image:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d8/League_of_Legends_2019_vector.svg/220px-League_of_Legends_2019_vector.svg.png", rating:8.6, genre:"MOBA", developer:"Riot Games", officialSite:"https://www.leagueoflegends.com", isFree:true },
+    ];
+
+    const mockPrices = {
+      "1091500": { price:59.99, discount:50, final:29.99 },
+      "1245620": { price:59.99, discount:0, final:59.99 },
+      "292030":  { price:39.99, discount:70, final:11.99 },
+      "1174180": { price:59.99, discount:40, final:35.99 },
+      "271590":  { price:29.99, discount:0, final:29.99 },
+      "1086940": { price:59.99, discount:0, final:59.99 },
+      "730":     { isFree:true },
+      "1172470": { isFree:true },
+    };
+
+    const platformColors = {
+      steam:     { bg:"#1b2838", accent:"#66c0f4", label:"Steam" },
+      epic:      { bg:"#0078f2", accent:"#fff",    label:"Epic" },
+      ea:        { bg:"#f56c2d", accent:"#fff",    label:"EA" },
+      microsoft: { bg:"#107c10", accent:"#fff",    label:"Xbox" },
+      riot:      { bg:"#d13639", accent:"#fff",    label:"Riot" },
+    };
+
+    function getPriceInfo(game) {
+      if (game.isFree) return { isFree:true };
+      if (!game.steamAppId) return { notOnSteam:true };
+      return mockPrices[game.steamAppId] || { price:29.99, discount:0, final:29.99 };
+    }
+
+    function getRedirectInfo(game) {
+      if (game.platform === "steam" && game.steamAppId) {
+        return {
+          type:"steam",
+          webLink: STEAM_STORE_BASE + game.steamAppId,
+          label:"فتح في Steam 🎮",
+        };
+      }
+      const platformLinks = {
+        epic:"https://store.epicgames.com",
+        ea:"https://www.ea.com",
+        microsoft:"https://www.xbox.com",
+        riot:"https://www.riotgames.com",
+      };
+      return {
+        type:"external",
+        webLink: game.officialSite || platformLinks[game.platform] || "#",
+        label:"زيارة الموقع الرسمي 🌐",
+      };
+    }
+
+    function GameCard({ game, onClick }) {
+      const price = getPriceInfo(game);
+      const plt = platformColors[game.platform] || { bg:"#333", accent:"#fff", label:game.platform };
+      const [hover, setHover] = useState(false);
+      return (
+        <div
+          onClick={() => onClick(game)}
+          onMouseEnter={() => setHover(true)}
+          onMouseLeave={() => setHover(false)}
+          style={{
+            background:"linear-gradient(180deg,#1e2a38,#16202d)",
+            border: hover ? "1px solid #4a90c4" : "1px solid #2a3f55",
+            borderRadius:12, overflow:"hidden", cursor:"pointer",
+            transform: hover ? "translateY(-4px)" : "none",
+            transition:"all 0.2s",
+            position:"relative",
+          }}
+        >
+          {price.discount > 0 && (
+            <div style={{ position:"absolute", top:8, right:8, background:"#4c6b22", color:"#a4d007", fontSize:12, fontWeight:900, padding:"3px 7px", borderRadius:6, zIndex:2 }}>
+              -{price.discount}%
+            </div>
+          )}
+          <img
+            src={game.image} alt={game.name}
+            onError={e => { e.target.src=`https://placehold.co/460x215/1e2a38/66c0f4?text=${encodeURIComponent(game.name)}`; }}
+            style={{ width:"100%", height:130, objectFit:"cover", display:"block" }}
+          />
+          <div style={{ padding:"10px 12px 12px" }}>
+            <span style={{ background:plt.bg, color:plt.accent, fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:20 }}>{plt.label}</span>
+            <div style={{ color:"#c6d4df", fontSize:13, fontWeight:700, margin:"6px 0 2px", lineHeight:1.3 }}>{game.name}</div>
+            <div style={{ color:"#8fa3b3", fontSize:11, marginBottom:6 }}>{game.genre}</div>
+            <div style={{ display:"flex", alignItems:"center", gap:3, marginBottom:8 }}>
+              {[1,2,3,4,5].map(i => (
+                <span key={i} style={{ color: i <= Math.round(game.rating/2) ? "#f5c518" : "#444", fontSize:11 }}>★</span>
+              ))}
+              <span style={{ color:"#aaa", fontSize:10, marginLeft:2 }}>{game.rating}</span>
+            </div>
+            <div style={{ borderTop:"1px solid #2a3f55", paddingTop:8, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+              {price.isFree ? (
+                <span style={{ color:"#5dff8f", fontWeight:700, fontSize:12 }}>مجاني</span>
+              ) : price.notOnSteam ? (
+                <span style={{ color:"#aaa", fontSize:11 }}>سعر المنصة</span>
+              ) : (
+                <div style={{ display:"flex", alignItems:"center", gap:4 }}>
+                  {price.discount > 0 && <span style={{ color:"#888", fontSize:10, textDecoration:"line-through" }}>${price.price}</span>}
+                  <span style={{ color:"#c6d4df", fontWeight:700, fontSize:13 }}>${price.final}</span>
+                </div>
+              )}
+              <span style={{ color:"#66c0f4", fontSize:10 }}>←</span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Modal({ game, onClose }) {
+      const info = getRedirectInfo(game);
+      const isSteam = info.type === "steam";
+      const plt = platformColors[game.platform] || { bg:"#333" };
+      return (
+        <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.85)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000, padding:16 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background:"#1e2a38", border:"1px solid #3d5a73", borderRadius:16, padding:24, maxWidth:400, width:"100%" }}>
+            <img src={game.image} alt={game.name}
+              onError={e => { e.target.src=`https://placehold.co/460x215/1e2a38/66c0f4?text=${encodeURIComponent(game.name)}`; }}
+              style={{ width:"100%", height:130, objectFit:"cover", borderRadius:10, marginBottom:14 }}
+            />
+            <div style={{ color: isSteam ? "#5dff8f" : "#ffaa44", fontSize:12, marginBottom:6 }}>
+              {isSteam ? "✅ متوفرة على Steam" : "⚠️ غير متوفرة على Steam"}
+            </div>
+            <div style={{ color:"#fff", fontSize:18, fontWeight:700, marginBottom:6 }}>{game.name}</div>
+            <div style={{ color:"#8fa3b3", fontSize:12, marginBottom:16 }}>
+              {isSteam ? "سيتم فتح صفحة الشراء على Steam." : `سيتم توجيهك إلى الموقع الرسمي.`}
+            </div>
+            <div style={{ display:"flex", gap:10 }}>
+              <button onClick={onClose} style={{ flex:1, padding:"10px 0", background:"transparent", border:"1px solid #3d5a73", borderRadius:8, color:"#8fa3b3", cursor:"pointer", fontSize:13 }}>إلغاء</button>
+              <a href={info.webLink} target="_blank" rel="noopener noreferrer"
+                style={{ flex:2, padding:"10px 0", background: isSteam ? "#1a9fff" : plt.bg, borderRadius:8, color:"#fff", textDecoration:"none", textAlign:"center", fontSize:13, fontWeight:700, display:"flex", alignItems:"center", justifyContent:"center" }}>
+                {info.label}
+              </a>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [search, setSearch] = useState("");
+      const [filter, setFilter] = useState("all");
+      const [selected, setSelected] = useState(null);
+      const [loading, setLoading] = useState(true);
+
+      useEffect(() => { setTimeout(() => setLoading(false), 800); }, []);
+
+      const filtered = GAME_DATABASE.filter(g => {
+        const ms = g.name.toLowerCase().includes(search.toLowerCase());
+        const mf = filter==="all" ? true : filter==="steam" ? g.platform==="steam" : filter==="free" ? g.isFree : g.platform!=="steam";
+        return ms && mf;
+      });
+
+      return (
+        <div style={{ minHeight:"100vh", background:"#0e1621", fontFamily:"'Segoe UI',sans-serif", direction:"rtl", color:"#c6d4df" }}>
+          {/* Header */}
+          <div style={{ background:"linear-gradient(135deg,#1b2838,#0e1621)", borderBottom:"1px solid #2a3f55", padding:"14px 20px", position:"sticky", top:0, zIndex:100 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12 }}>
+              <span style={{ fontSize:26 }}>🎮</span>
+              <div>
+                <div style={{ color:"#66c0f4", fontSize:17, fontWeight:800 }}>GameStore</div>
+                <div style={{ color:"#8fa3b3", fontSize:10 }}>Smart Game Redirection</div>
+              </div>
+            </div>
+            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 ابحث عن لعبة..."
+              style={{ width:"100%", boxSizing:"border-box", background:"#16202d", border:"1px solid #2a3f55", borderRadius:8, padding:"8px 12px", color:"#c6d4df", fontSize:13, outline:"none", marginBottom:8 }}
+            />
+            <div style={{ display:"flex", gap:8 }}>
+              {["all","steam","other","free"].map(f => (
+                <button key={f} onClick={()=>setFilter(f)} style={{ flex:1, padding:"6px 0", borderRadius:8, border:"1px solid", borderColor: filter===f ? "#66c0f4" : "#2a3f55", background: filter===f ? "#1a9fff22" : "transparent", color: filter===f ? "#66c0f4" : "#8fa3b3", cursor:"pointer", fontSize:11, fontWeight:600 }}>
+                  {{all:"الكل",steam:"Steam",other:"أخرى",free:"مجاني"}[f]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Grid */}
+          <div style={{ padding:16 }}>
+            {loading ? (
+              <div style={{ textAlign:"center", padding:"60px 0" }}>
+                <div style={{ fontSize:36, marginBottom:12 }}>⚙️</div>
+                <div style={{ color:"#66c0f4" }}>جاري التحميل...</div>
+              </div>
+            ) : (
+              <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))", gap:12 }}>
+                {filtered.map(g => <GameCard key={g.id} game={g} onClick={setSelected} />)}
+              </div>
+            )}
+          </div>
+
+          {selected && <Modal game={selected} onClose={()=>setSelected(null)} />}
+
+          <div style={{ textAlign:"center", padding:20, color:"#8fa3b3", fontSize:11, borderTop:"1px solid #2a3f55", marginTop:20 }}>
+            GameStore © 2026 — Smart Redirection App
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
