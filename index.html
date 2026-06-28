@@ -7,36 +7,213 @@
   <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+
+    @keyframes ripple {
+      0% { transform: scale(0); opacity: 0.6; }
+      100% { transform: scale(4); opacity: 0; }
+    }
+
+    @keyframes cardPop {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(0.93); }
+      70%  { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes shimmer {
+      0%   { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+
+    @keyframes modalIn {
+      0%   { opacity: 0; transform: translateY(40px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes overlayIn {
+      0%   { opacity: 0; }
+      100% { opacity: 1; }
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(102,192,244,0.4); }
+      50%       { box-shadow: 0 0 0 10px rgba(102,192,244,0); }
+    }
+
+    @keyframes floatBadge {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-3px); }
+    }
+
+    .game-card {
+      background: linear-gradient(180deg,#1e2a38,#16202d);
+      border: 1px solid #2a3f55;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      position: relative;
+      transition: border-color 0.25s, box-shadow 0.25s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .game-card:hover {
+      border-color: #4a90c4;
+      box-shadow: 0 8px 30px rgba(102,192,244,0.15);
+    }
+
+    .game-card.pressing {
+      animation: cardPop 0.35s ease forwards;
+    }
+
+    .game-card img {
+      width: 100%;
+      height: 130px;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    .game-card:hover img {
+      transform: scale(1.05);
+      filter: brightness(1.1);
+    }
+
+    .ripple-effect {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(102,192,244,0.35);
+      width: 60px;
+      height: 60px;
+      margin-top: -30px;
+      margin-left: -30px;
+      animation: ripple 0.6s linear;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .discount-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: #4c6b22;
+      color: #a4d007;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 3px 7px;
+      border-radius: 6px;
+      z-index: 2;
+      animation: floatBadge 2s ease-in-out infinite;
+    }
+
+    .buy-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 11px 0;
+      border-radius: 8px;
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: filter 0.2s, transform 0.15s;
+      text-decoration: none;
+      color: #fff;
+    }
+
+    .buy-btn:hover {
+      filter: brightness(1.15);
+      transform: scale(1.02);
+    }
+
+    .buy-btn:active {
+      transform: scale(0.97);
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+      animation: overlayIn 0.25s ease;
+    }
+
+    .modal-box {
+      background: #1e2a38;
+      border: 1px solid #3d5a73;
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 400px;
+      width: 100%;
+      animation: modalIn 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    .shimmer-loading {
+      background: linear-gradient(90deg, #1e2a38 25%, #2a3f55 50%, #1e2a38 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 8px;
+    }
+
+    input:focus { outline: none; border-color: #66c0f4 !important; }
+
+    .filter-btn {
+      flex: 1;
+      padding: 6px 0;
+      border-radius: 8px;
+      border: 1px solid #2a3f55;
+      background: transparent;
+      color: #8fa3b3;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .filter-btn.active {
+      border-color: #66c0f4;
+      background: rgba(26,159,255,0.13);
+      color: #66c0f4;
+      animation: pulse 1.8s infinite;
+    }
+  </style>
 </head>
 <body style="margin:0;padding:0;background:#0e1621">
   <div id="root"></div>
   <script type="text/babel">
-    const { useState, useEffect } = React;
+    const { useState, useEffect, useRef } = React;
 
     const STEAM_STORE_BASE = "https://store.steampowered.com/app/";
 
     const GAME_DATABASE = [
-      { id:1, name:"Cyberpunk 2077", steamAppId:"1091500", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/1091500/header.jpg", rating:8.5, genre:"RPG", developer:"CD Projekt Red" },
-      { id:2, name:"Elden Ring", steamAppId:"1245620", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/1245620/header.jpg", rating:9.5, genre:"Action RPG", developer:"FromSoftware" },
-      { id:3, name:"Fortnite", steamAppId:null, platform:"epic", image:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Fortnite_battle_royale_cover.jpg/460px-Fortnite_battle_royale_cover.jpg", rating:7.8, genre:"Battle Royale", developer:"Epic Games", officialSite:"https://www.fortnite.com" },
-      { id:4, name:"The Witcher 3", steamAppId:"292030", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/292030/header.jpg", rating:9.3, genre:"RPG", developer:"CD Projekt Red" },
-      { id:5, name:"FIFA 24", steamAppId:null, platform:"ea", image:"https://upload.wikimedia.org/wikipedia/en/thumb/3/38/EA_Sports_FC_24_cover.jpg/220px-EA_Sports_FC_24_cover.jpg", rating:7.2, genre:"Sports", developer:"EA Sports", officialSite:"https://www.ea.com/games/ea-sports-fc" },
-      { id:6, name:"Red Dead Redemption 2", steamAppId:"1174180", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/1174180/header.jpg", rating:9.7, genre:"Action", developer:"Rockstar Games" },
-      { id:7, name:"Minecraft", steamAppId:null, platform:"microsoft", image:"https://upload.wikimedia.org/wikipedia/en/5/51/Minecraft_cover.png", rating:9.0, genre:"Sandbox", developer:"Mojang", officialSite:"https://www.minecraft.net" },
-      { id:8, name:"Counter-Strike 2", steamAppId:"730", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/730/header.jpg", rating:8.1, genre:"FPS", developer:"Valve", isFree:true },
-      { id:9, name:"GTA V", steamAppId:"271590", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/271590/header.jpg", rating:9.0, genre:"Action", developer:"Rockstar Games" },
-      { id:10, name:"Apex Legends", steamAppId:"1172470", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/1172470/header.jpg", rating:8.3, genre:"Battle Royale", developer:"Respawn", isFree:true },
-      { id:11, name:"Baldur's Gate 3", steamAppId:"1086940", platform:"steam", image:"https://cdn.akamai.steamstatic.com/steam/apps/1086940/header.jpg", rating:9.8, genre:"RPG", developer:"Larian Studios" },
-      { id:12, name:"League of Legends", steamAppId:null, platform:"riot", image:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d8/League_of_Legends_2019_vector.svg/220px-League_of_Legends_2019_vector.svg.png", rating:8.6, genre:"MOBA", developer:"Riot Games", officialSite:"https://www.leagueoflegends.com", isFree:true },
+      { id:1,  name:"Cyberpunk 2077",       steamAppId:"1091500", platform:"steam",     image:"https://cdn.akamai.steamstatic.com/steam/apps/1091500/header.jpg", rating:8.5, genre:"RPG",          developer:"CD Projekt Red" },
+      { id:2,  name:"Elden Ring",            steamAppId:"1245620", platform:"steam",     image:"https://cdn.akamai.steamstatic.com/steam/apps/1245620/header.jpg", rating:9.5, genre:"Action RPG",   developer:"FromSoftware" },
+      { id:3,  name:"Fortnite",              steamAppId:null,      platform:"epic",      image:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Fortnite_battle_royale_cover.jpg/460px-Fortnite_battle_royale_cover.jpg", rating:7.8, genre:"Battle Royale", developer:"Epic Games", officialSite:"https://www.fortnite.com" },
+      { id:4,  name:"The Witcher 3",         steamAppId:"292030",  platform:"steam",     image:"https://cdn.akamai.steamstatic.com/steam/apps/292030/header.jpg",  rating:9.3, genre:"RPG",          developer:"CD Projekt Red" },
+      { id:5,  name:"FIFA 24",               steamAppId:null,      platform:"ea",        image:"https://upload.wikimedia.org/wikipedia/en/thumb/3/38/EA_Sports_FC_24_cover.jpg/220px-EA_Sports_FC_24_cover.jpg", rating:7.2, genre:"Sports", developer:"EA Sports", officialSite:"https://www.ea.com/games/ea-sports-fc" },
+      { id:6,  name:"Red Dead Redemption 2", steamAppId:"1174180", platform:"steam",     image:"https://cdn.akamai.steamstatic.com/steam/apps/1174180/header.jpg", rating:9.7, genre:"Action",       developer:"Rockstar Games" },
+      { id:7,  name:"Minecraft",             steamAppId:null,      platform:"microsoft", image:"https://upload.wikimedia.org/wikipedia/en/5/51/Minecraft_cover.png", rating:9.0, genre:"Sandbox",   developer:"Mojang", officialSite:"https://www.minecraft.net" },
+      { id:8,  name:"Counter-Strike 2",      steamAppId:"730",     platform:"steam",     image:"https://cdn.akamai.steamstatic.com/steam/apps/730/header.jpg",     rating:8.1, genre:"FPS",          developer:"Valve", isFree:true },
+      { id:9,  name:"GTA V",                 steamAppId:"271590",  platform:"steam",     image:"https://cdn.akamai.steamstatic.com/steam/apps/271590/header.jpg",  rating:9.0, genre:"Action",       developer:"Rockstar Games" },
+      { id:10, name:"Apex Legends",          steamAppId:"1172470", platform:"steam",     image:"https://cdn.akamai.steamstatic.com/steam/apps/1172470/header.jpg", rating:8.3, genre:"Battle Royale", developer:"Respawn", isFree:true },
+      { id:11, name:"Baldur's Gate 3",       steamAppId:"1086940", platform:"steam",     image:"https://cdn.akamai.steamstatic.com/steam/apps/1086940/header.jpg", rating:9.8, genre:"RPG",          developer:"Larian Studios" },
+      { id:12, name:"League of Legends",     steamAppId:null,      platform:"riot",      image:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d8/League_of_Legends_2019_vector.svg/220px-League_of_Legends_2019_vector.svg.png", rating:8.6, genre:"MOBA", developer:"Riot Games", officialSite:"https://www.leagueoflegends.com", isFree:true },
     ];
 
     const mockPrices = {
       "1091500": { price:59.99, discount:50, final:29.99 },
-      "1245620": { price:59.99, discount:0, final:59.99 },
+      "1245620": { price:59.99, discount:0,  final:59.99 },
       "292030":  { price:39.99, discount:70, final:11.99 },
       "1174180": { price:59.99, discount:40, final:35.99 },
-      "271590":  { price:29.99, discount:0, final:29.99 },
-      "1086940": { price:59.99, discount:0, final:59.99 },
+      "271590":  { price:29.99, discount:0,  final:29.99 },
+      "1086940": { price:59.99, discount:0,  final:59.99 },
       "730":     { isFree:true },
       "1172470": { isFree:true },
     };
@@ -57,53 +234,62 @@
 
     function getRedirectInfo(game) {
       if (game.platform === "steam" && game.steamAppId) {
-        return {
-          type:"steam",
-          webLink: STEAM_STORE_BASE + game.steamAppId,
-          label:"فتح في Steam 🎮",
-        };
+        return { type:"steam", webLink: STEAM_STORE_BASE + game.steamAppId, label:"فتح في Steam 🎮" };
       }
-      const platformLinks = {
-        epic:"https://store.epicgames.com",
-        ea:"https://www.ea.com",
-        microsoft:"https://www.xbox.com",
-        riot:"https://www.riotgames.com",
-      };
-      return {
-        type:"external",
-        webLink: game.officialSite || platformLinks[game.platform] || "#",
-        label:"زيارة الموقع الرسمي 🌐",
-      };
+      const links = { epic:"https://store.epicgames.com", ea:"https://www.ea.com", microsoft:"https://www.xbox.com", riot:"https://www.riotgames.com" };
+      return { type:"external", webLink: game.officialSite || links[game.platform] || "#", label:"زيارة الموقع الرسمي 🌐" };
     }
 
+    // ── Ripple Hook ──────────────────────────────────────────
+    function useRipple() {
+      const [ripples, setRipples] = useState([]);
+      const addRipple = (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+        const y = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+        const id = Date.now();
+        setRipples(r => [...r, { id, x, y }]);
+        setTimeout(() => setRipples(r => r.filter(rp => rp.id !== id)), 650);
+      };
+      return [ripples, addRipple];
+    }
+
+    // ── Game Card ─────────────────────────────────────────────
     function GameCard({ game, onClick }) {
       const price = getPriceInfo(game);
       const plt = platformColors[game.platform] || { bg:"#333", accent:"#fff", label:game.platform };
-      const [hover, setHover] = useState(false);
+      const [pressing, setPressing] = useState(false);
+      const [ripples, addRipple] = useRipple();
+
+      const handlePress = (e) => {
+        addRipple(e);
+        setPressing(true);
+        setTimeout(() => setPressing(false), 350);
+        setTimeout(() => onClick(game), 180);
+      };
+
       return (
         <div
-          onClick={() => onClick(game)}
-          onMouseEnter={() => setHover(true)}
-          onMouseLeave={() => setHover(false)}
-          style={{
-            background:"linear-gradient(180deg,#1e2a38,#16202d)",
-            border: hover ? "1px solid #4a90c4" : "1px solid #2a3f55",
-            borderRadius:12, overflow:"hidden", cursor:"pointer",
-            transform: hover ? "translateY(-4px)" : "none",
-            transition:"all 0.2s",
-            position:"relative",
-          }}
+          className={`game-card ${pressing ? "pressing" : ""}`}
+          onMouseDown={handlePress}
+          onTouchStart={handlePress}
         >
+          {/* Ripple layer */}
+          {ripples.map(r => (
+            <span key={r.id} className="ripple-effect" style={{ left: r.x, top: r.y }} />
+          ))}
+
           {price.discount > 0 && (
-            <div style={{ position:"absolute", top:8, right:8, background:"#4c6b22", color:"#a4d007", fontSize:12, fontWeight:900, padding:"3px 7px", borderRadius:6, zIndex:2 }}>
-              -{price.discount}%
-            </div>
+            <div className="discount-badge">-{price.discount}%</div>
           )}
-          <img
-            src={game.image} alt={game.name}
-            onError={e => { e.target.src=`https://placehold.co/460x215/1e2a38/66c0f4?text=${encodeURIComponent(game.name)}`; }}
-            style={{ width:"100%", height:130, objectFit:"cover", display:"block" }}
-          />
+
+          <div style={{ overflow:"hidden" }}>
+            <img
+              src={game.image} alt={game.name}
+              onError={e => { e.target.src=`https://placehold.co/460x215/1e2a38/66c0f4?text=${encodeURIComponent(game.name)}`; }}
+            />
+          </div>
+
           <div style={{ padding:"10px 12px 12px" }}>
             <span style={{ background:plt.bg, color:plt.accent, fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:20 }}>{plt.label}</span>
             <div style={{ color:"#c6d4df", fontSize:13, fontWeight:700, margin:"6px 0 2px", lineHeight:1.3 }}>{game.name}</div>
@@ -125,35 +311,55 @@
                   <span style={{ color:"#c6d4df", fontWeight:700, fontSize:13 }}>${price.final}</span>
                 </div>
               )}
-              <span style={{ color:"#66c0f4", fontSize:10 }}>←</span>
+              <span style={{ color:"#66c0f4", fontSize:13 }}>←</span>
             </div>
           </div>
         </div>
       );
     }
 
+    // ── Modal ─────────────────────────────────────────────────
     function Modal({ game, onClose }) {
       const info = getRedirectInfo(game);
       const isSteam = info.type === "steam";
-      const plt = platformColors[game.platform] || { bg:"#333" };
+      const plt = platformColors[game.platform] || { bg:"#555" };
+
       return (
-        <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.85)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000, padding:16 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background:"#1e2a38", border:"1px solid #3d5a73", borderRadius:16, padding:24, maxWidth:400, width:"100%" }}>
-            <img src={game.image} alt={game.name}
-              onError={e => { e.target.src=`https://placehold.co/460x215/1e2a38/66c0f4?text=${encodeURIComponent(game.name)}`; }}
-              style={{ width:"100%", height:130, objectFit:"cover", borderRadius:10, marginBottom:14 }}
-            />
-            <div style={{ color: isSteam ? "#5dff8f" : "#ffaa44", fontSize:12, marginBottom:6 }}>
-              {isSteam ? "✅ متوفرة على Steam" : "⚠️ غير متوفرة على Steam"}
+        <div className="modal-overlay" onClick={onClose}>
+          <div className="modal-box" onClick={e => e.stopPropagation()}>
+            <div style={{ position:"relative", marginBottom:14 }}>
+              <img src={game.image} alt={game.name}
+                onError={e => { e.target.src=`https://placehold.co/460x215/1e2a38/66c0f4?text=${encodeURIComponent(game.name)}`; }}
+                style={{ width:"100%", height:130, objectFit:"cover", borderRadius:10, display:"block" }}
+              />
+              <div style={{
+                position:"absolute", inset:0, borderRadius:10,
+                background:"linear-gradient(to top, rgba(14,22,33,0.8) 0%, transparent 60%)"
+              }}/>
+              <div style={{ position:"absolute", bottom:10, right:12, color:"#fff", fontSize:16, fontWeight:800 }}>{game.name}</div>
             </div>
-            <div style={{ color:"#fff", fontSize:18, fontWeight:700, marginBottom:6 }}>{game.name}</div>
-            <div style={{ color:"#8fa3b3", fontSize:12, marginBottom:16 }}>
-              {isSteam ? "سيتم فتح صفحة الشراء على Steam." : `سيتم توجيهك إلى الموقع الرسمي.`}
+
+            <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:10 }}>
+              <span style={{ fontSize:18 }}>{isSteam ? "✅" : "⚠️"}</span>
+              <span style={{ color: isSteam ? "#5dff8f" : "#ffaa44", fontSize:13, fontWeight:600 }}>
+                {isSteam ? "متوفرة على Steam" : "غير متوفرة على Steam"}
+              </span>
             </div>
+
+            <div style={{ color:"#8fa3b3", fontSize:12, marginBottom:18, lineHeight:1.6 }}>
+              {isSteam
+                ? "سيتم فتح صفحة الشراء مباشرة على Steam."
+                : "سيتم توجيهك إلى الموقع الرسمي للمنصة."}
+            </div>
+
             <div style={{ display:"flex", gap:10 }}>
-              <button onClick={onClose} style={{ flex:1, padding:"10px 0", background:"transparent", border:"1px solid #3d5a73", borderRadius:8, color:"#8fa3b3", cursor:"pointer", fontSize:13 }}>إلغاء</button>
+              <button onClick={onClose} style={{ flex:1, padding:"11px 0", background:"transparent", border:"1px solid #3d5a73", borderRadius:8, color:"#8fa3b3", cursor:"pointer", fontSize:13, transition:"all 0.2s" }}
+                onMouseEnter={e=>e.target.style.borderColor="#66c0f4"}
+                onMouseLeave={e=>e.target.style.borderColor="#3d5a73"}
+              >إلغاء</button>
               <a href={info.webLink} target="_blank" rel="noopener noreferrer"
-                style={{ flex:2, padding:"10px 0", background: isSteam ? "#1a9fff" : plt.bg, borderRadius:8, color:"#fff", textDecoration:"none", textAlign:"center", fontSize:13, fontWeight:700, display:"flex", alignItems:"center", justifyContent:"center" }}>
+                className="buy-btn"
+                style={{ flex:2, background: isSteam ? "#1a9fff" : plt.bg }}>
                 {info.label}
               </a>
             </div>
@@ -162,13 +368,29 @@
       );
     }
 
+    // ── Skeleton Loader ───────────────────────────────────────
+    function SkeletonCard() {
+      return (
+        <div style={{ borderRadius:12, overflow:"hidden", border:"1px solid #2a3f55" }}>
+          <div className="shimmer-loading" style={{ height:130 }} />
+          <div style={{ padding:"10px 12px 12px" }}>
+            <div className="shimmer-loading" style={{ height:16, width:"40%", marginBottom:8 }} />
+            <div className="shimmer-loading" style={{ height:13, width:"80%", marginBottom:6 }} />
+            <div className="shimmer-loading" style={{ height:11, width:"50%", marginBottom:8 }} />
+            <div className="shimmer-loading" style={{ height:12, width:"60%" }} />
+          </div>
+        </div>
+      );
+    }
+
+    // ── Main App ──────────────────────────────────────────────
     function App() {
       const [search, setSearch] = useState("");
       const [filter, setFilter] = useState("all");
       const [selected, setSelected] = useState(null);
       const [loading, setLoading] = useState(true);
 
-      useEffect(() => { setTimeout(() => setLoading(false), 800); }, []);
+      useEffect(() => { setTimeout(() => setLoading(false), 1000); }, []);
 
       const filtered = GAME_DATABASE.filter(g => {
         const ms = g.name.toLowerCase().includes(search.toLowerCase());
@@ -179,20 +401,23 @@
       return (
         <div style={{ minHeight:"100vh", background:"#0e1621", fontFamily:"'Segoe UI',sans-serif", direction:"rtl", color:"#c6d4df" }}>
           {/* Header */}
-          <div style={{ background:"linear-gradient(135deg,#1b2838,#0e1621)", borderBottom:"1px solid #2a3f55", padding:"14px 20px", position:"sticky", top:0, zIndex:100 }}>
+          <div style={{ background:"linear-gradient(135deg,#1b2838,#0e1621)", borderBottom:"1px solid #2a3f55", padding:"14px 16px", position:"sticky", top:0, zIndex:100 }}>
             <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12 }}>
               <span style={{ fontSize:26 }}>🎮</span>
               <div>
                 <div style={{ color:"#66c0f4", fontSize:17, fontWeight:800 }}>GameStore</div>
                 <div style={{ color:"#8fa3b3", fontSize:10 }}>Smart Game Redirection</div>
               </div>
+              <div style={{ marginRight:"auto", color:"#8fa3b3", fontSize:11 }}>{GAME_DATABASE.length} لعبة</div>
             </div>
-            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 ابحث عن لعبة..."
-              style={{ width:"100%", boxSizing:"border-box", background:"#16202d", border:"1px solid #2a3f55", borderRadius:8, padding:"8px 12px", color:"#c6d4df", fontSize:13, outline:"none", marginBottom:8 }}
+            <input value={search} onChange={e=>setSearch(e.target.value)}
+              placeholder="🔍 ابحث عن لعبة..."
+              style={{ width:"100%", background:"#16202d", border:"1px solid #2a3f55", borderRadius:8, padding:"8px 12px", color:"#c6d4df", fontSize:13, marginBottom:8 }}
             />
             <div style={{ display:"flex", gap:8 }}>
               {["all","steam","other","free"].map(f => (
-                <button key={f} onClick={()=>setFilter(f)} style={{ flex:1, padding:"6px 0", borderRadius:8, border:"1px solid", borderColor: filter===f ? "#66c0f4" : "#2a3f55", background: filter===f ? "#1a9fff22" : "transparent", color: filter===f ? "#66c0f4" : "#8fa3b3", cursor:"pointer", fontSize:11, fontWeight:600 }}>
+                <button key={f} onClick={()=>setFilter(f)}
+                  className={`filter-btn ${filter===f ? "active" : ""}`}>
                   {{all:"الكل",steam:"Steam",other:"أخرى",free:"مجاني"}[f]}
                 </button>
               ))}
@@ -200,23 +425,25 @@
           </div>
 
           {/* Grid */}
-          <div style={{ padding:16 }}>
-            {loading ? (
-              <div style={{ textAlign:"center", padding:"60px 0" }}>
-                <div style={{ fontSize:36, marginBottom:12 }}>⚙️</div>
-                <div style={{ color:"#66c0f4" }}>جاري التحميل...</div>
-              </div>
-            ) : (
-              <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))", gap:12 }}>
-                {filtered.map(g => <GameCard key={g.id} game={g} onClick={setSelected} />)}
+          <div style={{ padding:14 }}>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(155px,1fr))", gap:12 }}>
+              {loading
+                ? Array(8).fill(0).map((_,i) => <SkeletonCard key={i} />)
+                : filtered.map(g => <GameCard key={g.id} game={g} onClick={setSelected} />)
+              }
+            </div>
+            {!loading && filtered.length === 0 && (
+              <div style={{ textAlign:"center", padding:"60px 0", color:"#8fa3b3" }}>
+                <div style={{ fontSize:40, marginBottom:12 }}>🔍</div>
+                <div>لا توجد نتائج للبحث</div>
               </div>
             )}
           </div>
 
           {selected && <Modal game={selected} onClose={()=>setSelected(null)} />}
 
-          <div style={{ textAlign:"center", padding:20, color:"#8fa3b3", fontSize:11, borderTop:"1px solid #2a3f55", marginTop:20 }}>
-            GameStore © 2026 — Smart Redirection App
+          <div style={{ textAlign:"center", padding:20, color:"#8fa3b3", fontSize:11, borderTop:"1px solid #2a3f55", marginTop:10 }}>
+            GameStore © 2026
           </div>
         </div>
       );
